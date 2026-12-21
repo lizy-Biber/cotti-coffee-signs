@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 跟单小助手 · 零基础新生队</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:#f4f6fb;color:#1c2434}
+header{background:linear-gradient(120deg,#123a6d,#1b6ca8);color:#fff;padding:16px 20px}
+header h1{font-size:22px}
+header p{font-size:13px;opacity:.92;margin-top:4px;line-height:1.6}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px 20px;background:#fff;border-bottom:1px solid #dde4f0;position:sticky;top:0;z-index:5}
+button{border:0;border-radius:8px;padding:9px 16px;font-size:14px;cursor:pointer;background:#1b6ca8;color:#fff}
+button:hover{background:#155a8c}
+button.secondary{background:#eef2f8;color:#123a6d;border:1px solid #c9d6ea}
+button.danger{background:#fff;color:#b3261e;border:1px solid #e5b4b0}
+.keybox{margin-left:auto;display:flex;gap:8px;align-items:center;font-size:13px;flex-wrap:wrap}
+.keybox input{padding:8px 10px;border:1px solid #c9d6ea;border-radius:8px;width:220px}
+#keyState{color:#8a5a00;background:#fff4d6;border:1px solid #f0d48a;padding:5px 10px;border-radius:20px;font-size:12px}
+#keyState.live{color:#116b3a;background:#dcf5e6;border-color:#9fd8b4}
+.stats{padding:10px 20px 0;font-size:14px;color:#41506b}
+.board{display:grid;grid-template-columns:repeat(6,minmax(210px,1fr));gap:12px;padding:14px 20px 30px;overflow-x:auto;align-items:start}
+.col{background:#e9eef7;border-radius:12px;padding:10px;min-height:300px}
+.col.dragover{outline:2px dashed #1b6ca8;outline-offset:-4px}
+.col h2{font-size:15px;padding:2px 4px 10px;display:flex;justify-content:space-between}
+.col h2 span{color:#6b7a93;font-weight:normal}
+.card{background:#fff;border-radius:10px;padding:12px;margin-bottom:10px;box-shadow:0 1px 4px rgba(20,40,80,.12);cursor:grab}
+.card:active{cursor:grabbing}
+.card.name{font-weight:700;font-size:15px}
+.card.co{font-size:12px;color:#6b7a93;margin:2px 0 6px}
+.card.prod{font-size:13px;line-height:1.55}
+.scoreRow{display:flex;align-items:center;gap:8px;margin-top:9px}
+.score{font-size:22px;font-weight:800;color:#123a6d}
+.score small{font-size:11px;color:#6b7a93;font-weight:normal}
+.light{width:13px;height:13px;border-radius:50%;flex:none}
+.red{background:#e53935}.yellow{background:#f2b705}.green{background:#2eaa5e}.gray{background:#9aa5b5}
+.risk{font-size:12px;color:#5a6a84;line-height:1.45;margin-top:5px}
+.empty{color:#8a97ad;font-size:13px;text-align:center;padding:26px 8px;line-height:1.7}
+.modalBg{display:none;position:fixed;inset:0;background:rgba(10,20,40,.55);z-index:20;overflow:auto}
+.modal{background:#fff;max-width:760px;margin:36px auto;border-radius:14px;padding:24px;position:relative}
+.modal h2{font-size:20px;margin-bottom:4px}
+.modal.sub{color:#6b7a93;font-size:13px;margin-bottom:14px}
+.close{position:absolute;right:16px;top:14px;background:#eef2f8;color:#333;width:34px;height:34px;border-radius:50%;padding:0;font-size:16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;font-size:14px;line-height:1.6}
+.box{background:#f4f7fc;border:1px solid #dde4f0;border-radius:10px;padding:12px 14px;margin-top:14px;font-size:14px;line-height:1.7}
+.box h3{font-size:14px;margin-bottom:6px;color:#123a6d}
+.rec{border-left:3px solid #1b6ca8;padding:4px 0 4px 10px;margin:8px 0;font-size:14px;line-height:1.6}
+.rec small{color:#6b7a93}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+textarea,input[type=text],input[type=number],select{width:100%;padding:9px 11px;border:1px solid #c9d6ea;border-radius:8px;font-size:14px;font-family:inherit}
+label{font-size:13px;color:#41506b;display:block;margin:10px 0 4px}
+#genOut{white-space:pre-wrap}
+.tag{display:inline-block;font-size:12px;padding:2px 9px;border-radius:20px;background:#fff4d6;color:#8a5a00;border:1px solid #f0d48a;margin-bottom:8px}
+.tag.live{background:#dcf5e6;color:#116b3a;border-color:#9fd8b4}
+footer{padding:0 20px 26px;font-size:12px;color:#8a97ad;line-height:1.7}
+@media(max-width:900px){.board{grid-template-columns:repeat(6,230px)}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+<h1>AI 跟单小助手 · 零基础新生队</h1>
+<p>山东青年政治学院 · 2026 山东省首届大学生 AI 大模型创新传播大赛（赛道三）决赛演示<br>
+演示数据为模拟数据；AI 只起草与整理，不自动发送，发送与判断由人完成；意向评分为人工规则公式，不是成交概率。</p>
+</header>
+
+<div class="toolbar">
+<button id="loadDemo">一键载入演示案例</button>
+<button id="newCust" class="secondary">新建客户</button>
+<button id="exitBtn" class="danger">退出沙盘并清空</button>
+<div class="keybox">
+<span id="keyState">演示生成 · 未接入 DeepSeek</span>
+<input id="apiKey" type="password" placeholder="填 DeepSeek API 密钥（可选）">
+<button id="saveKey" class="secondary">保存密钥</button>
+</div>
+</div>
+<div class="stats" id="stats">访客沙盘：这是你专属的空看板。点「一键载入演示案例」开始体验，或新建客户走完整流程。</div>
+<main class="board" id="board"></main>
+<footer>使用说明：载入案例 → 看评分与风险灯 → 拖动卡片换阶段看分数重算 → 点开客户生成双语话术/沟通总结 → 退出沙盘并清空。填入 DeepSeek 密钥后为现场生成（密钥只存在本机浏览器，不上传到本站服务器）；未填时为明确标注的演示生成。</footer>
+
+<div class="modalBg" id="modalBg"><div class="modal" id="modal"></div></div>
+
+<script>
+"use strict";
+var STAGES=["新线索","已联系","已报价","谈判议价","已成交","已流失"];
+var STAGE_BASE={"新线索":8,"已联系":15,"已报价":30,"谈判议价":44,"已成交":50,"已流失":0};
+var customers=[];var nextId=1;var apiKey=sessionStorage.getItem("ds_key")||"";
+
+function shiftDate(days){var d=new Date();d.setDate(d.getDate()+days);return d.toISOString().slice(0,10);}
+function todayStr(){return shiftDate(0);}
+function daysSince(dateStr){if(!dateStr)return 0;var a=Date.parse(dateStr+"T00:00:00Z"),b=Date.parse(todayStr()+"T00:00:00Z");return Math.max(0,Math.round((b-a)/86400000));}
+function freshnessPoints(days){if(days<=2)return 30;if(days<=7)return 26;if(days<=14)return 18;if(days<=30)return 9;return 0;}
+function amountPoints(v){if(v>=25000)return 20;if(v>=15000)return 15;if(v>=10000)return 12;if(v>=5000)return 8;if(v>0)return 4;return 0;}
+function computeScore(c){
+var days=daysSince(c.lastContactDate);
+var stagePts=STAGE_BASE[c.stage]||0, freshPts=freshnessPoints(days), amtPts=amountPoints(c.amountUsd||0);
+var risk,reason,suggestion;
+if(c.stage==="已成交"){risk="green";reason="已成交，跟进完成";suggestion="保持售后联系，争取复购与转介绍。";}
+else if(c.stage==="已流失"){risk="gray";reason="已标记流失，停止跟进";suggestion="归档保存记录；若客户重新询盘，可作为新线索重新跟进。";}
+else if(days>=21){risk="red";reason="已 "+days+" 天未联系，询盘搁置，随时可能流失";suggestion="24 小时内发出跟进消息：先确认对方是否收到上一封邮件，再重申产品与下一步。";}
+else if(days>=8){risk="yellow";reason="已 "+days+" 天未联系，热度正在下降";suggestion="本周内主动跟进一次，补充客户关心的信息，避免询盘冷却。";}
+else if(days<=1){risk="green";reason="联系新鲜，保持当前节奏";suggestion="按计划推进当前阶段，及时记录每次沟通要点。";}
+else{risk="green";reason="最近 "+days+" 天内有联系，进展正常";suggestion="按计划推进当前阶段，及时记录每次沟通要点。";}
+return {total:stagePts+freshPts+amtPts,stagePts:stagePts,freshPts:freshPts,amountPts:amtPts,days:days,risk:risk,reason:reason,suggestion:suggestion};
+}
+function demoCases(){
+return [
+{name:"M. Santos",company:"Santos Importação Ltda.",country:"巴西",product:"不锈钢保温杯 500ml",quantity:"2,000 件",amountUsd:0,stage:"新线索",lastContactDate:shiftDate(-25),notes:"询盘进来后只初步联系过一次，之后 25 天没有再跟进，已亮红灯；预计金额待客户确认，需先确认对方是否还做这个品类。",records:[{date:shiftDate(-25),channel:"邮件",content:"客户询盘：不锈钢保温杯 500ml，首批 2,000 件，要求报含运费价并附产品证书。已回复产品资料与初步价格区间，之后未再联系。"}]},
+{name:"Harbor",company:"Harbor Trading Co.",country:"美国",product:"折叠收纳箱",quantity:"5,000 件",amountUsd:12000,stage:"已联系",lastContactDate:shiftDate(-10),notes:"客户反馈竞品报价低约 8%，正在比价；价格与交期都未最终确认，不能擅自承诺。",records:[{date:shiftDate(-16),channel:"邮件",content:"样品已寄出，客户确认外观与承重符合预期，询问 5,000 件阶梯价。"},{date:shiftDate(-10),channel:"邮件",content:"客户提出竞品报价低约 8%，希望我方在价格或付款条件上让步；已回复需内部核算后再确认，未当场承诺。"}]},
+{name:"Ahmed Al-Farsi",company:"Al Noor Trading LLC",country:"阿联酋",product:"太阳能庭院灯",quantity:"10,000 件",amountUsd:27000,stage:"谈判议价",lastContactDate:shiftDate(-5),notes:"样品与报价已确认，正在谈判付款条件；账期未决，不能擅自承诺。",records:[{date:shiftDate(-12),channel:"邮件",content:"客户确认样品亮度与续航认可，已接受 10,000 件报价，进入付款条件谈判。"},{date:shiftDate(-5),channel:"视频会议",content:"谈判付款条件：客户希望账期延长，我方需内部审批后再确认，未当场答应。"}]},
+{name:"Jonas Weber",company:"NordWohnen Handels GmbH",country:"德国",product:"模块化储物柜",quantity:"800 件",amountUsd:18500,stage:"已成交",lastContactDate:shiftDate(-10),notes:"订单已成交并完成出货；等客户确认收货后做售后回访，争取复购。",records:[{date:shiftDate(-18),channel:"邮件",content:"客户确认 800 件模块化储物柜订单，金额 $18,500，合同与形式发票已双方确认。"},{date:shiftDate(-10),channel:"邮件",content:"货物已出货并发送提单号，客户回复在途跟踪正常，待到港后确认收货。"}]},
+{name:"Sofia Rossi",company:"Rossi Casa S.r.l.",country:"意大利",product:"陶瓷餐具套装",quantity:"6,000 套",amountUsd:9600,stage:"已报价",lastContactDate:shiftDate(-12),notes:"正式报价已发出 12 天，客户仍在比价未回复；报价有效期还剩一周，需跟进确认。",records:[{date:shiftDate(-20),channel:"邮件",content:"客户询盘陶瓷餐具套装 6,000 套，要求含礼盒包装报价，已回复产品图册与起订量说明。"},{date:shiftDate(-12),channel:"邮件",content:"已发送正式报价单（$9,600，含礼盒包装），客户回复先内部比价，之后未再回复。"}]},
+{name:"Daniel Kim",company:"Kim Mart Co., Ltd.",country:"韩国",product:"硅胶保鲜盖",quantity:"20,000 件",amountUsd:7500,stage:"已流失",lastContactDate:shiftDate(-40),notes:"客户最终选择了本地供应商，以价格因素为主，本单已流失并归档；若客户重新询盘，可作为新线索重新跟进。",records:[{date:shiftDate(-52),channel:"邮件",content:"客户询盘硅胶保鲜盖 20,000 件，已回复报价与样品政策，客户对单价表示偏高。"},{date:shiftDate(-40),channel:"邮件",content:"客户告知已与本地供应商签约，本单流失；已致谢并保留联系方式，沟通记录归档。"}]}
+];
+}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];});}
+function money(v){return v>0?"$"+Number(v).toLocaleString("en-US"):"金额待确认";}
+
+function render(){
+var board=document.getElementById("board");board.innerHTML="";
+STAGES.forEach(function(stage){
+var col=document.createElement("section");col.className="col";col.dataset.stage=stage;
+var list=customers.filter(function(c){return c.stage===stage;});
+list.sort(function(a,b){return computeScore(b).total-computeScore(a).total;});
+col.innerHTML="<h2>"+stage+"<span>"+list.length+" 位</span></h2>";
+if(!list.length){var e=document.createElement("div");e.className="empty";e.textContent="暂无客户";col.appendChild(e);}
+list.forEach(function(c){
+var s=computeScore(c);
+var card=document.createElement("article");card.className="card";card.draggable=true;card.dataset.id=c.id;
+card.innerHTML='<div class="name">'+esc(c.name)+'</div><div class="co">'+esc(c.company)+(c.country?" · "+esc(c.country):"")+'</div>'
++'<div class="prod">'+esc(c.product)+' · '+esc(c.quantity)+'<br>'+money(c.amountUsd)+'</div>'
++'<div class="scoreRow"><span class="light '+s.risk+'"></span><span class="score">'+s.total+' <small>意向评分</small></span></div>'
++'<div class="risk">'+esc(s.reason)+'</div>';
+card.addEventListener("click",function(){openDetail(c.id);});
+card.addEventListener("dragstart",function(ev){ev.dataTransfer.setData("text/plain",String(c.id));});
+col.appendChild(card);
+});
+col.addEventListener("dragover",function(ev){ev.preventDefault();col.classList.add("dragover");});
+col.addEventListener("dragleave",function(){col.classList.remove("dragover");});
+col.addEventListener("drop",function(ev){
+ev.preventDefault();col.classList.remove("dragover");
+var id=Number(ev.dataTransfer.getData("text/plain"));
+var c=customers.find(function(x){return x.id===id;});
+if(c&&c.stage!==stage){c.stage=stage;render();}
+});
+board.appendChild(col);
+});
+var totalAmt=customers.filter(function(c){return c.stage!=="已流失";}).reduce(function(a,c){return a+(c.amountUsd||0);},0);
+document.getElementById("stats").textContent=customers.length
+? "访客沙盘 · 共 "+customers.length+" 位客户，待跟进金额合计 $"+totalAmt.toLocaleString("en-US")+"（模拟数据）。拖动卡片可换阶段，分数实时重算；点卡片看详情与 AI 生成。"
+: "访客沙盘：这是你专属的空看板。点「一键载入演示案例」开始体验，或新建客户走完整流程。";
+}
+function closeModal(){document.getElementById("modalBg").style.display="none";}
+document.getElementById("modalBg").addEventListener("click",function(ev){if(ev.target===this)closeModal();});
+
+function openDetail(id){
+var c=customers.find(function(x){return x.id===id;});if(!c)return;
+var s=computeScore(c);
+var recs=c.records.length?c.records.map(function(r){return '<div class="rec"><small>'+esc(r.date)+" · "+esc(r.channel)+"</small><br>"+esc(r.content)+"</div>";}).join(""):"<p>暂无沟通记录。</p>";
+document.getElementById("modal").innerHTML=
+'<button class="close" onclick="closeModal()">×</button>'
++"<h2>"+esc(c.name)+"</h2><div class='sub'>"+esc(c.company)+(c.country?" · "+esc(c.country):"")+" · 当前阶段："+esc(c.stage)+"</div>"
++'<div class="grid"><div>产品：'+esc(c.product)+"</div><div>数量："+esc(c.quantity)+"</div><div>金额："+money(c.amountUsd)+"</div><div>最近联系："+esc(c.lastContactDate||"—")+"（"+s.days+" 天前）</div></div>"
++'<div class="box"><h3>意向评分 '+s.total+" 分（规则公式，可复核）</h3>阶段基础分 "+s.stagePts+" + 联系新鲜度 "+s.freshPts+" + 金额因素 "+s.amountPts+" = "+s.total
++'<br><span class="light '+s.risk+'" style="display:inline-block;vertical-align:middle"></span> '+esc(s.reason)+"<br>建议："+esc(s.suggestion)+"</div>"
++'<div class="box"><h3>备注</h3>'+esc(c.notes||"无")+"</div>"
++'<div class="box"><h3>沟通记录</h3>'+recs+"</div>"
++'<div class="actions"><button onclick="generate('+c.id+',\'script\')">AI 生成双语话术</button>'
++'<button onclick="generate('+c.id+',\'summary\')">沟通总结</button>'
++'<button class="secondary" onclick="addRecordForm('+c.id+')">录入沟通记录</button></div>'
++'<div class="box" id="genBox" style="display:none"><span class="tag" id="genTag"></span><div id="genOut"></div></div>';
+document.getElementById("modalBg").style.display="block";
+}
+function demoDraft(c,kind){
+var amt=c.amountUsd>0?"$"+Number(c.amountUsd).toLocaleString("en-US"):"待确认金额";
+var last=c.records.length?c.records[c.records.length-1].content:"暂无沟通记录";
+if(kind==="script"){
+return "\n"+c.name+" 您好，感谢您对"+c.product+"（"+c.quantity+"，"+amt+"）的关注。结合我们上次沟通——"+last+"——想跟您确认下一步安排。如需补充产品资料、样品或报价细节，我随时为您整理。期待您的回复。\n\n---EN---\nDear "+c.name+", thank you for your interest in "+c.product+" ("+c.quantity+", "+amt+"). Following up on our last exchange, I would like to confirm the next step with you. Please let me know if you need any further product details, samples, or quotation information. Looking forward to your reply.\n\n（草稿仅供审改：折扣、交期、账期等未确认承诺未写入，发送前请人工核对。）";
+}
+return "\n"+c.company+"（"+c.country+"）"+c.product+" "+c.quantity+"，"+amt+"，当前阶段「"+c.stage+"」。最近沟通："+last+"\n\n"+(c.notes||"暂无特别备注")+"\n\n"+shiftDate(2)+" 前由业务员人工跟进一次，确认客户意向与未决事项；生成内容为草稿，核对后再保存/发送。";
+}
+function contextText(c){
+return "客户："+c.name+"（"+c.company+"，"+c.country+"）\n产品："+c.product+"，数量："+c.quantity+"，金额："+(c.amountUsd>0?"$"+c.amountUsd:"待确认")
++"\n阶段："+c.stage+"\n备注："+(c.notes||"无")+"\n沟通记录：\n"+c.records.map(function(r){return r.date+"（"+r.channel+"）"+r.content;}).join("\n");
+}
+async function generate(id,kind){
+var c=customers.find(function(x){return x.id===id;});if(!c)return;
+var box=document.getElementById("genBox"),tag=document.getElementById("genTag"),out=document.getElementById("genOut");
+box.style.display="block";
+if(!apiKey){
+tag.className="tag";tag.textContent="演示生成 · 未接入 DeepSeek";
+out.textContent=demoDraft(c,kind);return;
+}
+tag.className="tag live";tag.textContent="DeepSeek 现场生成中…";out.textContent="正在调用 DeepSeek，请稍候（约 20 秒）…";
+var task=kind==="script"
+? '请基于以下客户上下文，起草一封跟进邮件草稿。先输出中文版本，再输出英文版本，两版之间用一行 "---EN---" 分隔。必须引用客户的具体产品、数量与金额；不得虚构折扣、交期、账期等客户未确认的承诺；语气专业、简洁。'
+: "请基于以下客户上下文与沟通记录做沟通总结。用中文输出，分两部分：先是「进展摘要」，然后是「下一步建议」（须给出具体日期，今天是 "+todayStr()+"）。只归纳已有记录，不得补充记录之外的事实；谈判中的未决项与风险信号要明确标出。只输出中文总结，不要英文版，也不要输出 ---EN--- 分隔符。";
+try{
+var resp=await fetch("https://api.deepseek.com/chat/completions",{
+method:"POST",
+headers:{"Content-Type":"application/json","Authorization":"Bearer "+apiKey},
+body:JSON.stringify({model:"deepseek-chat",messages:[
+{role:"system",content:"你是一名外贸跟单助手，只起草与整理，不替业务员做承诺。关键数字只能来自客户上下文与沟通记录。"},
+{role:"user",content:task+"\n\n"+contextText(c)}
+],temperature:0.7})
+});
+if(!resp.ok)throw new Error("HTTP "+resp.status);
+var data=await resp.json();
+var text=data.choices&&data.choices[0]&&data.choices[0].message?data.choices[0].message.content:"";
+if(!text)throw new Error("空响应");
+tag.textContent="DeepSeek 现场生成（草稿，请人工审改）";
+out.textContent=text;
+}catch(e){
+tag.className="tag";tag.textContent="现场生成失败（"+e.message+"），已回退演示生成 · 未接入 DeepSeek";
+out.textContent=demoDraft(c,kind);
+}
+}
+function addRecordForm(id){
+var c=customers.find(function(x){return x.id===id;});if(!c)return;
+document.getElementById("modal").innerHTML='<button class="close" onclick="closeModal()">×</button><h2>录入沟通记录</h2><div class="sub">'+esc(c.name)+" · "+esc(c.company)+"</div>"
++'<label>渠道</label><select id="rChannel"><option>邮件</option><option>视频会议</option><option>电话</option><option>即时通讯</option></select>'
++'<label>沟通内容</label><textarea id="rContent" rows="4" placeholder="记录本次沟通要点、客户诉求与未决事项"></textarea>'
++'<div class="actions"><button onclick="saveRecord('+id+')">保存记录</button><button class="secondary" onclick="openDetail('+id+')">返回详情</button></div>';
+}
+function saveRecord(id){
+var c=customers.find(function(x){return x.id===id;});if(!c)return;
+var content=document.getElementById("rContent").value.trim();
+if(!content){alert("请填写沟通内容");return;}
+c.records.push({date:todayStr(),channel:document.getElementById("rChannel").value,content:content});
+c.lastContactDate=todayStr();render();openDetail(id);
+}
+document.getElementById("loadDemo").addEventListener("click",function(){
+customers=demoCases().map(function(c){c.id=nextId++;return c;});
+render();
+});
+document.getElementById("exitBtn").addEventListener("click",function(){
+customers=[];closeModal();render();
+alert("已退出沙盘并清空，你的沙盘数据全部清掉。");
+});
+document.getElementById("newCust").addEventListener("click",function(){
+document.getElementById("modal").innerHTML='<button class="close" onclick="closeModal()">×</button><h2>新建客户</h2><div class="sub">录入后进入所选阶段，评分按规则公式实时计算。</div>'
++'<label>客户姓名 *</label><input type="text" id="nName">'
++'<label>公司</label><input type="text" id="nCompany">'
++'<label>国家/地区</label><input type="text" id="nCountry">'
++'<label>产品 *</label><input type="text" id="nProduct">'
++'<label>数量</label><input type="text" id="nQuantity" placeholder="如 5,000 件">'
++'<label>金额（美元，0 表示待确认）</label><input type="number" id="nAmount" value="0" min="0">'
++'<label>阶段</label><select id="nStage">'+STAGES.map(function(s){return "<option>"+s+"</option>";}).join("")+"</select>"
++'<label>备注</label><textarea id="nNotes" rows="3"></textarea>'
++'<div class="actions"><button onclick="saveCustomer()">保存客户</button></div>';
+document.getElementById("modalBg").style.display="block";
+});
+function saveCustomer(){
+var name=document.getElementById("nName").value.trim(),product=document.getElementById("nProduct").value.trim();
+if(!name||!product){alert("客户姓名与产品必填");return;}
+customers.push({id:nextId++,name:name,company:document.getElementById("nCompany").value.trim(),
+country:document.getElementById("nCountry").value.trim(),product:product,
+quantity:document.getElementById("nQuantity").value.trim()||"待确认",
+amountUsd:Number(document.getElementById("nAmount").value)||0,
+stage:document.getElementById("nStage").value,lastContactDate:todayStr(),
+notes:document.getElementById("nNotes").value.trim(),records:[]});
+closeModal();render();
+}
+function refreshKeyState(){
+var el=document.getElementById("keyState");
+if(apiKey){el.textContent="DeepSeek 已接入 · 现场生成";el.className="live";}
+else{el.textContent="演示生成 · 未接入 DeepSeek";el.className="";}
+el.id="keyState";
+}
+document.getElementById("saveKey").addEventListener("click",function(){
+apiKey=document.getElementById("apiKey").value.trim();
+if(apiKey)sessionStorage.setItem("ds_key",apiKey);else sessionStorage.removeItem("ds_key");
+document.getElementById("apiKey").value="";
+refreshKeyState();
+alert(apiKey?"密钥已保存（只存在本机浏览器会话），生成将现场调用 DeepSeek。":"已清除密钥，回到演示生成。");
+});
+refreshKeyState();render();
+</script>
+</body>
+</html>
