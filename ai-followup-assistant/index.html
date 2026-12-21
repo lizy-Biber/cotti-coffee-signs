@@ -380,7 +380,7 @@ document.getElementById("apiKey").value="";
 refreshKeyState();
 alert(apiKey?"密钥已保存（只存在本机浏览器会话），生成将现场调用 DeepSeek。":"已清除密钥，回到演示生成。");
 });
-refreshKeyState();render();
+refreshKeyState();customers=demoCases().map(function(c){c.id=nextId++;return c;});render();
 </script>
 </body>
 </html>
